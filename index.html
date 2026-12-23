@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Comparador de Precios Multi-API</title>
+  <title>Comparador de Precios (CheapShark + KrakenKeys)</title>
   <style>
     :root {
       --bg: #0f172a; --card: #1e293b; --text: #f1f5f9;
@@ -46,7 +46,7 @@
 </head>
 <body>
   <div class="container">
-    <h1>Comparador Multi-API (CheapShark + ITAD + KrakenKeys + NEXARDA)</h1>
+    <h1>Comparador de Precios (CheapShark + KrakenKeys)</h1>
 
     <div class="card">
       <h2>1. Buscar juego</h2>
@@ -55,9 +55,7 @@
         <select id="sourceFilter">
           <option value="ALL">Todas las fuentes</option>
           <option value="cheapshark">CheapShark (en vivo)</option>
-          <option value="itad">IsThereAnyDeal (JSON)</option>
           <option value="krakenkeys">KrakenKeys (JSON)</option>
-          <option value="nexarda">NEXARDA (JSON)</option>
         </select>
         <button id="searchBtn" type="button">Buscar precios</button>
       </div>
@@ -71,7 +69,7 @@
     </div>
 
     <div class="card">
-      <h2>3. Buscar también en tiendas de claves (enlaces directos)</h2>
+      <h2>3. Buscar también en tiendas de claves y comparadores (enlaces directos)</h2>
       <div id="directLinks" class="muted">Escribe un juego y pulsa "Buscar precios" para generar los enlaces.</div>
     </div>
 
@@ -101,7 +99,9 @@
       { name: "Instant Gaming", search: "https://www.instant-gaming.com/es/busquedas/?query={q}" },
       { name: "Gamivo", search: "https://www.gamivo.com/es/search/{q}" },
       { name: "Loaded", search: "https://www.loaded.com/es_es/?q={q}" },
-      { name: "HRK Game", search: "https://www.hrkgame.com/es/games/products/?search={q}" }
+      { name: "HRK Game", search: "https://www.hrkgame.com/es/games/products/?search={q}" },
+      { name: "IsThereAnyDeal", search: "https://isthereanydeal.com/search/?q={q}" },
+      { name: "NEXARDA", search: "https://www.nexarda.com/search?q={q}" }
     ];
 
     let csStores = {};
@@ -169,7 +169,7 @@
 
       let combined = [];
 
-      // 1) Caché JSON (ITAD, KrakenKeys, NEXARDA, etc.)
+      // 1) Caché JSON (KrakenKeys, etc.)
       const qLow = q.toLowerCase();
       cachedPrices.forEach(p => {
         if (p.price === null || p.source === "direct_link") return;
