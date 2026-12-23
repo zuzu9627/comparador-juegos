@@ -7,15 +7,11 @@ CONFIG_PATH = "data/config.json"
 PRICES_PATH = "data/prices.json"
 STATE_PATH = "data/alert_state.json"
 
-TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
-TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
-
-ITAD_API_KEY = (os.getenv("ITAD_API_KEY") or "").strip()
+TELEGRAM_TOKEN = (os.getenv("TELEGRAM_TOKEN") or "").strip()
+TELEGRAM_CHAT_ID = (os.getenv("TELEGRAM_CHAT_ID") or "").strip()
 KRAKENKEYS_API_KEY = (os.getenv("KRAKENKEYS_API_KEY") or "").strip()
-NEXARDA_API_KEY = (os.getenv("NEXARDA_API_KEY") or "").strip()
 
 CHEAPSHARK_BASE = "https://www.cheapshark.com/api/1.0"
-ITAD_BASE = "https://api.isthereanydeal.com"
 KRAKENKEYS_BASE = "https://krakenkeys.com/api/v1/developer"
 
 KEY_STORES = [
@@ -25,6 +21,8 @@ KEY_STORES = [
     {"id": "gamivo", "name": "Gamivo", "search": "https://www.gamivo.com/es/search/{q}"},
     {"id": "loaded", "name": "Loaded", "search": "https://www.loaded.com/es_es/?q={q}"},
     {"id": "hrkgame", "name": "HRK Game", "search": "https://www.hrkgame.com/es/games/products/?search={q}"},
+    {"id": "itad", "name": "IsThereAnyDeal", "search": "https://isthereanydeal.com/search/?q={q}"},
+    {"id": "nexarda", "name": "NEXARDA", "search": "https://www.nexarda.com/search?q={q}"},
 ]
 
 
@@ -111,66 +109,9 @@ def fetch_cheapshark(game: str, stores_map: dict[str, str]) -> list[dict]:
     return items
 
 
-def fetch_itad(game: str) -> list[dict]:
-    if not ITAD_API_KEY:
-        return []
-    items = []
-    headers = {"ITAD-API-Key": ITAD_API_KEY}
-    try:
-        s = requests.get(
-            f"{ITAD_BASE}/games/search/v1",
-            params={"title": game, "results": 5},
-            headers=headers,
-            timeout=15,
-        )
-        s.raise_for_status()
-        hits = s.json()
-        if not hits:
-            print(f"[INFO ITAD] Sin coincidencias para '{game}'")
-            return items
-
-        game_uuid = hits[0]["id"]
-        title = hits[0].get("title", game)
-
-        p = requests.post(
-            f"{ITAD_BASE}/games/prices/v3",
-            params={"country": "ES"},
-            headers=headers,
-            json=[game_uuid],
-            timeout=15,
-        )
-        p.raise_for_status()
-        data = p.json()
-        if not data:
-            return items
-
-        for deal in data[0].get("deals", []):
-            price_info = deal.get("price") or {}
-            reg_info = deal.get("regular") or {}
-            shop = deal.get("shop") or {}
-            amount = price_info.get("amount")
-            if amount is None:
-                continue
-            items.append({
-                "query": game,
-                "game": title,
-                "store_id": f"itad-{shop.get('id', 'unknown')}",
-                "store_name": shop.get("name", "ITAD Store"),
-                "price": float(amount),
-                "currency": price_info.get("currency", "EUR"),
-                "retail_price": float(reg_info.get("amount") or amount),
-                "savings": int(deal.get("cut") or 0),
-                "source": "itad",
-                "url": deal.get("url", ""),
-            })
-        print(f"[OK ITAD] {game}: {len(items)} ofertas")
-    except Exception as exc:
-        print(f"[ERROR ITAD] {game}: {exc}")
-    return items
-
-
 def fetch_krakenkeys(game: str) -> list[dict]:
     if not KRAKENKEYS_API_KEY:
+        print("[INFO KRAKENKEYS] Secret KRAKENKEYS_API_KEY vacío.")
         return []
     items = []
     headers = {"Authorization": build_bearer_header(KRAKENKEYS_API_KEY)}
@@ -228,20 +169,8 @@ def fetch_krakenkeys(game: str) -> list[dict]:
     return items
 
 
-def fetch_nexarda(game: str) -> list[dict]:
-    # Endpoint oficial pendiente de confirmar en el repositorio NEXARDA/NEXARDA.
-    if NEXARDA_API_KEY:
-        print(f"[INFO NEXARDA] Omitido para '{game}': falta confirmar ruta oficial del API.")
-    return []
-
-
 def main() -> None:
-    print(
-        "Secrets cargados -> "
-        f"ITAD={bool(ITAD_API_KEY)} (len={len(ITAD_API_KEY)}), "
-        f"KRAKENKEYS={bool(KRAKENKEYS_API_KEY)} (len={len(KRAKENKEYS_API_KEY)}), "
-        f"NEXARDA={bool(NEXARDA_API_KEY)} (len={len(NEXARDA_API_KEY)})"
-    )
+    print(f"Secrets cargados -> KRAKENKEYS={bool(KRAKENKEYS_API_KEY)} (len={len(KRAKENKEYS_API_KEY)})")
 
     config = load_json(CONFIG_PATH, {"alerts": []})
     alerts = config.get("alerts", [])
@@ -256,9 +185,7 @@ def main() -> None:
 
         game_offers = []
         game_offers.extend(fetch_cheapshark(game_query, cs_stores))
-        game_offers.extend(fetch_itad(game_query))
         game_offers.extend(fetch_krakenkeys(game_query))
-        game_offers.extend(fetch_nexarda(game_query))
 
         all_results.extend(game_offers)
 
