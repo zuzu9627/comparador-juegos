@@ -3,18 +3,13 @@ import os
 from urllib.parse import quote
 import requests
 
+API_BASE = "https://www.cheapshark.com/api/1.0"
 CONFIG_PATH = "data/config.json"
 PRICES_PATH = "data/prices.json"
 STATE_PATH = "data/alert_state.json"
 
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
-
-# IDs de tiendas en CheapShark que coinciden con tu colección
-CHEAPSHARK_STORE_MAP = {
-    "greenmangaming": "3",  # Green Man Gaming
-    "fanatical": "15",      # Fanatical
-}
 
 
 def load_json(path: str, default):
@@ -41,77 +36,115 @@ def send_telegram(text: str) -> None:
     )
 
 
-def fetch_cheapshark_prices(game: str) -> dict[str, dict]:
-    """Devuelve {store_id_local: {'price': float, 'url': str}} desde CheapShark."""
-    found = {}
+def fetch_stores_map() -> dict[str, dict]:
+    """Obtiene todas las tiendas activas de CheapShark indexadas por storeID."""
+    resp = requests.get(f"{API_BASE}/stores", timeout=15)
+    resp.raise_for_status()
+    stores_map = {}
+    for s in resp.json():
+        if s.get("isActive") == 1:
+            stores_map[str(s["storeID"])] = {
+                "name": s.get("storeName", f"Tienda #{s['storeID']}"),
+                "icon": f"https://www.cheapshark.com{s['images']['icon']}"
+                if s.get("images", {}).get("icon")
+                else "",
+            }
+    return stores_map
+
+
+def fetch_deals_for_game(game: str) -> tuple[str, list[dict]]:
+    """Devuelve (titulo_encontrado, lista_de_ofertas) desde CheapShark."""
     resp = requests.get(
-        "https://www.cheapshark.com/api/1.0/games",
+        f"{API_BASE}/games",
         params={"title": game, "limit": 1},
         timeout=15,
     )
-    if not resp.ok or not resp.json():
-        return found
+    resp.raise_for_status()
+    matches = resp.json()
+    if not matches:
+        return game, []
 
-    game_id = resp.json()[0]["gameID"]
-    detail = requests.get(
-        "https://www.cheapshark.com/api/1.0/games",
-        params={"id": game_id},
-        timeout=15,
-    )
-    if not detail.ok:
-        return found
+    best = matches[0]
+    game_id = best["gameID"]
+    detail_resp = requests.get(f"{API_BASE}/games", params={"id": game_id}, timeout=15)
+    detail_resp.raise_for_status()
+    detail = detail_resp.json()
 
-    deals = detail.json().get("deals", [])
-    reverse_map = {v: k for k, v in CHEAPSHARK_STORE_MAP.items()}
-
-    for deal in deals:
-        cs_store = str(deal.get("storeID"))
-        if cs_store in reverse_map:
-            local_id = reverse_map[cs_store]
-            found[local_id] = {
-                "price": float(deal["price"]),
-                "url": f"https://www.cheapshark.com/redirect?dealID={deal['dealID']}",
-            }
-    return found
+    title = detail.get("info", {}).get("title") or best.get("external") or game
+    deals = detail.get("deals") or []
+    return title, deals
 
 
 def main() -> None:
-    config = load_json(CONFIG_PATH, {"stores": [], "alerts": []})
+    config = load_json(CONFIG_PATH, {"alerts": []})
+    alerts = config.get("alerts", [])
     state = load_json(STATE_PATH, {})
+    stores_map = fetch_stores_map()
     results = []
 
-    for alert in config.get("alerts", []):
-        game = str(alert["game"]).strip()
+    for alert in alerts:
+        game_query = str(alert["game"]).strip()
         target = float(alert["target"])
-        cs_prices = fetch_cheapshark_prices(game)
 
-        for store in config.get("stores", []):
-            store_id = store["id"]
-            search_url = store["search"].replace("{q}", quote(game))
-            deal = cs_prices.get(store_id)
-            price = deal["price"] if deal else None
-            url = deal["url"] if deal else search_url
+        matched_title, deals = fetch_deals_for_game(game_query)
+
+        # Nos quedamos con la mejor oferta por tienda activa
+        best_by_store: dict[str, dict] = {}
+        for deal in deals:
+            store_id = str(deal.get("storeID"))
+            if store_id not in stores_map:
+                continue
+            price = float(deal["price"])
+            if store_id not in best_by_store or price < best_by_store[store_id]["price"]:
+                best_by_store[store_id] = {
+                    "price": price,
+                    "retail_price": float(deal.get("retailPrice") or price),
+                    "savings": round(float(deal.get("savings") or 0)),
+                    "url": f"https://www.cheapshark.com/redirect?dealID={deal['dealID']}",
+                }
+
+        for store_id, info in best_by_store.items():
+            store_name = stores_map[store_id]["name"]
+            price = info["price"]
+            url = info["url"]
 
             results.append({
+                "query": game_query,
+                "game": matched_title,
                 "store_id": store_id,
-                "store_name": store["name"],
-                "game": game,
+                "store_name": store_name,
                 "price": price,
+                "retail_price": info["retail_price"],
+                "savings": info["savings"],
                 "url": url,
             })
 
-            key = f"{store_id}:{game.lower()}"
-            if price is not None and price <= target:
+            key = f"{store_id}:{game_query.lower()}"
+            if price <= target:
                 last_notified = state.get(key)
                 if last_notified is None or price < float(last_notified):
                     send_telegram(
-                        f"Oferta: {game} a {price:.2f} € en {store['name']} "
-                        f"(objetivo <= {target:.2f} €)\n{url}"
+                        f"Oferta: {matched_title} a ${price:.2f} USD en {store_name} "
+                        f"(objetivo <= ${target:.2f} USD)\n{url}"
                     )
                     state[key] = price
             else:
                 state.pop(key, None)
 
+        # Si el juego no tuvo ofertas en ninguna tienda, dejamos un enlace de respaldo
+        if not best_by_store:
+            results.append({
+                "query": game_query,
+                "game": matched_title,
+                "store_id": None,
+                "store_name": None,
+                "price": None,
+                "retail_price": None,
+                "savings": 0,
+                "url": f"https://www.cheapshark.com/games?title={quote(game_query)}",
+            })
+
+    results.sort(key=lambda r: (r["price"] is None, r["price"] if r["price"] is not None else 0))
     save_json(PRICES_PATH, results)
     save_json(STATE_PATH, state)
 
