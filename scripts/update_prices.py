@@ -9,11 +9,8 @@ STATE_PATH = "data/alert_state.json"
 
 TELEGRAM_TOKEN = (os.getenv("TELEGRAM_TOKEN") or "").strip()
 TELEGRAM_CHAT_ID = (os.getenv("TELEGRAM_CHAT_ID") or "").strip()
-KRAKENKEYS_API_KEY = (os.getenv("KRAKENKEYS_API_KEY") or "").strip()
 
 CHEAPSHARK_BASE = "https://www.cheapshark.com/api/1.0"
-KRAKENKEYS_BASE = "https://krakenkeys.com/api/v1/developer"
-
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; GamePriceTracker/1.0)"}
 
 KEY_STORES = [
@@ -23,6 +20,7 @@ KEY_STORES = [
     {"id": "gamivo", "name": "Gamivo", "search": "https://www.gamivo.com/es/search/{q}"},
     {"id": "loaded", "name": "Loaded", "search": "https://www.loaded.com/es_es/?q={q}"},
     {"id": "hrkgame", "name": "HRK Game", "search": "https://www.hrkgame.com/es/games/products/?search={q}"},
+    {"id": "krakenkeys", "name": "KrakenKeys", "search": "https://krakenkeys.com/"},
     {"id": "itad", "name": "IsThereAnyDeal", "search": "https://isthereanydeal.com/search/?q={q}"},
     {"id": "nexarda", "name": "NEXARDA", "search": "https://www.nexarda.com/search?q={q}"},
 ]
@@ -30,7 +28,6 @@ KEY_STORES = [
 
 def load_json(path: str, default):
     if not os.path.exists(path):
-        print(f"[INFO] No existe {path}, usando valor por defecto.")
         return default
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
@@ -55,25 +52,15 @@ def send_telegram(text: str) -> None:
         print(f"[WARN TELEGRAM] {exc}")
 
 
-def build_bearer_header(raw_key: str) -> str:
-    if not raw_key:
-        return ""
-    if raw_key.lower().startswith("bearer "):
-        return raw_key
-    return f"Bearer {raw_key}"
-
-
 def fetch_cheapshark_stores() -> dict[str, str]:
     try:
         r = requests.get(f"{CHEAPSHARK_BASE}/stores", headers=HEADERS, timeout=15)
         r.raise_for_status()
-        stores = {
+        return {
             str(s["storeID"]): s.get("storeName", f"Store #{s['storeID']}")
             for s in r.json()
             if s.get("isActive") == 1
         }
-        print(f"[OK CHEAPSHARK STORES] {len(stores)} tiendas activas.")
-        return stores
     except Exception as exc:
         print(f"[WARN CHEAPSHARK STORES] {exc}")
         return {}
@@ -109,12 +96,11 @@ def fetch_cheapshark(game: str, stores_map: dict[str, str]) -> list[dict]:
             sid = str(deal.get("storeID"))
             if stores_map and sid not in stores_map:
                 continue
-            store_name = stores_map.get(sid, f"Tienda #{sid}")
             items.append({
                 "query": game,
                 "game": title,
                 "store_id": f"cs-{sid}",
-                "store_name": store_name,
+                "store_name": stores_map.get(sid, f"Tienda #{sid}"),
                 "price": float(deal["price"]),
                 "currency": "USD",
                 "retail_price": float(deal.get("retailPrice") or deal["price"]),
@@ -128,73 +114,7 @@ def fetch_cheapshark(game: str, stores_map: dict[str, str]) -> list[dict]:
     return items
 
 
-def fetch_krakenkeys(game: str) -> list[dict]:
-    if not KRAKENKEYS_API_KEY:
-        print("[INFO KRAKENKEYS] Secret KRAKENKEYS_API_KEY vacío.")
-        return []
-    items = []
-    headers = {
-        **HEADERS,
-        "Authorization": build_bearer_header(KRAKENKEYS_API_KEY),
-    }
-    try:
-        r = requests.get(
-            f"{KRAKENKEYS_BASE}/games/search",
-            params={"query": game},
-            headers=headers,
-            timeout=15,
-        )
-        r.raise_for_status()
-        payload = r.json()
-        games = payload.get("results") or payload.get("data") or (payload if isinstance(payload, list) else [])
-        if not games:
-            print(f"[INFO KRAKENKEYS] Sin coincidencias para '{game}'")
-            return items
-
-        top = games[0]
-        igdb_id = top.get("igdb_id") or top.get("id")
-        title = top.get("title") or top.get("name") or game
-        if not igdb_id:
-            print(f"[INFO KRAKENKEYS] No se encontró igdb_id para '{game}'")
-            return items
-
-        detail_resp = requests.get(
-            f"{KRAKENKEYS_BASE}/games/{igdb_id}",
-            params={"currency": "EUR", "keyshops": "true"},
-            headers=headers,
-            timeout=15,
-        )
-        detail_resp.raise_for_status()
-        detail = detail_resp.json()
-
-        offers = detail.get("deals") or detail.get("offers") or detail.get("prices") or []
-        for offer in offers:
-            price = offer.get("price")
-            if price is None:
-                continue
-            link = offer.get("direct_link") or offer.get("url") or ""
-            store_name = offer.get("store_name") or offer.get("store") or "KrakenKeys"
-            items.append({
-                "query": game,
-                "game": title,
-                "store_id": f"kk-{str(store_name).lower().replace(' ', '-')}",
-                "store_name": store_name,
-                "price": float(price),
-                "currency": offer.get("currency", "EUR"),
-                "retail_price": float(offer.get("retail_price") or price),
-                "savings": int(offer.get("discount") or offer.get("savings") or 0),
-                "source": "krakenkeys",
-                "url": link,
-            })
-        print(f"[OK KRAKENKEYS] {game}: {len(items)} ofertas")
-    except Exception as exc:
-        print(f"[ERROR KRAKENKEYS] {game}: {exc}")
-    return items
-
-
 def main() -> None:
-    print(f"Secrets cargados -> KRAKENKEYS={bool(KRAKENKEYS_API_KEY)} (len={len(KRAKENKEYS_API_KEY)})")
-
     config = load_json(CONFIG_PATH, {"alerts": []})
     alerts = config.get("alerts", [])
     print(f"[INFO] Alertas leídas de {CONFIG_PATH}: {len(alerts)}")
@@ -208,15 +128,12 @@ def main() -> None:
         target = float(alert["target"])
         q_enc = quote(game_query)
 
-        game_offers = []
-        game_offers.extend(fetch_cheapshark(game_query, cs_stores))
-        game_offers.extend(fetch_krakenkeys(game_query))
-
+        game_offers = fetch_cheapshark(game_query, cs_stores)
         all_results.extend(game_offers)
 
         for offer in game_offers:
             price = offer["price"]
-            key = f"{offer['source']}:{offer['store_id']}:{game_query.lower()}"
+            key = f"{offer['store_id']}:{game_query.lower()}"
             if price <= target:
                 last_notified = state.get(key)
                 if last_notified is None or price < float(last_notified):
@@ -224,8 +141,8 @@ def main() -> None:
                         f"- {s['name']}: {s['search'].format(q=q_enc)}" for s in KEY_STORES
                     )
                     send_telegram(
-                        f"[{offer['source'].upper()}] {offer['game']} a {price:.2f} {offer['currency']} "
-                        f"en {offer['store_name']} (objetivo <= {target:.2f})\n{offer['url']}\n\n"
+                        f"[CHEAPSHARK] {offer['game']} a ${price:.2f} USD "
+                        f"en {offer['store_name']} (objetivo <= ${target:.2f})\n{offer['url']}\n\n"
                         f"Comparar también en:\n{extra_links}"
                     )
                     state[key] = price
