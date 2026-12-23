@@ -25,6 +25,7 @@
       border-radius: 12px; padding: 18px; margin-bottom: 18px;
     }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .links-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 12px; }
     input, select, button {
       padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
       background: #0b1220; color: var(--text); font-size: 0.95rem;
@@ -59,12 +60,20 @@
     }
     .game-thumb { width: 120px; border-radius: 8px; }
     a { color: var(--accent); text-decoration: none; font-size: 0.9rem; }
+    .store-btn {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 14px; border-radius: 8px; background: #0b1220;
+      border: 1px solid var(--border); color: var(--text); font-weight: 600;
+      transition: border-color 0.15s ease;
+    }
+    .store-btn:hover { border-color: var(--accent); }
+    .store-btn span { color: var(--accent); font-size: 0.85rem; font-weight: 500; }
     .status { margin-top: 10px; font-size: 0.88rem; color: var(--muted); }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>Comparador de Precios (CheapShark Live)</h1>
+    <h1>Comparador de Precios (CheapShark + Enlaces Directos)</h1>
 
     <!-- 1. BUSCADOR -->
     <div class="card">
@@ -79,16 +88,22 @@
       <div id="statusMsg" class="status">Cargando catálogo de tiendas desde CheapShark...</div>
     </div>
 
-    <!-- 2. TOP RESULTADOS -->
+    <!-- 2. TOP RESULTADOS CHEAPSHARK -->
     <div class="card">
-      <h2>2. Top resultados (más barato a más caro)</h2>
+      <h2>2. Top resultados en vivo (CheapShark, precios en USD)</h2>
       <div id="gameInfo"></div>
       <div id="resultsList" class="muted">Escribe un juego y pulsa "Buscar precios".</div>
     </div>
 
-    <!-- 3. ALERTAS -->
+    <!-- 3. ENLACES DIRECTOS A TIENDAS DE CLAVES -->
     <div class="card">
-      <h2>3. Alertas de precio (para Telegram / GitHub Actions)</h2>
+      <h2>3. Buscar también en tiendas de claves (enlaces directos)</h2>
+      <div id="directLinks" class="muted">Escribe un juego y pulsa "Buscar precios" para generar los enlaces.</div>
+    </div>
+
+    <!-- 4. ALERTAS -->
+    <div class="card">
+      <h2>4. Alertas de precio (para Telegram / GitHub Actions)</h2>
       <div class="grid">
         <input id="alertGame" type="text" placeholder="Nombre del juego" />
         <input id="alertPrice" type="number" step="0.01" placeholder="Avisar si baja de ($ USD)" />
@@ -103,6 +118,16 @@
 
   <script>
     const API_BASE = "https://www.cheapshark.com/api/1.0";
+
+    const KEY_STORES = [
+      { name: "G2A", search: "https://www.g2a.com/es/search?query={q}" },
+      { name: "Kinguin", search: "https://www.kinguin.net/es/listing?phrase={q}" },
+      { name: "Instant Gaming", search: "https://www.instant-gaming.com/es/busquedas/?query={q}" },
+      { name: "Gamivo", search: "https://www.gamivo.com/es/search/{q}" },
+      { name: "Loaded", search: "https://www.loaded.com/es_es/?q={q}" },
+      { name: "HRK Game", search: "https://www.hrkgame.com/es/games/products/?search={q}" }
+    ];
+
     let storesById = {};
     let alerts = JSON.parse(localStorage.getItem("game_alerts")) || [];
 
@@ -112,11 +137,26 @@
     const statusMsg = document.getElementById("statusMsg");
     const gameInfo = document.getElementById("gameInfo");
     const resultsList = document.getElementById("resultsList");
+    const directLinks = document.getElementById("directLinks");
     const alertGame = document.getElementById("alertGame");
     const alertPrice = document.getElementById("alertPrice");
     const addAlertBtn = document.getElementById("addAlertBtn");
     const alertsList = document.getElementById("alertsList");
     const exportBtn = document.getElementById("exportBtn");
+
+    function renderDirectLinks(query) {
+      const qEnc = encodeURIComponent(query);
+      directLinks.className = "links-grid";
+      directLinks.innerHTML = KEY_STORES.map((s) => {
+        const url = s.search.replace("{q}", qEnc);
+        return `
+          <a class="store-btn" href="${url}" target="_blank" rel="noopener">
+            ${s.name}
+            <span>Buscar &rarr;</span>
+          </a>
+        `;
+      }).join("");
+    }
 
     async function loadStores() {
       try {
@@ -154,6 +194,9 @@
         return;
       }
 
+      // Generamos los enlaces directos de inmediato aunque CheapShark no tenga el título
+      renderDirectLinks(q);
+
       searchBtn.disabled = true;
       searchBtn.textContent = "Buscando...";
       statusMsg.textContent = `Consultando "${q}" en CheapShark...`;
@@ -166,8 +209,8 @@
         const matches = await sRes.json();
 
         if (!Array.isArray(matches) || matches.length === 0) {
-          statusMsg.textContent = `Sin resultados para "${q}". Prueba con el título exacto en inglés.`;
-          resultsList.innerHTML = `<span class="muted">No se encontró ningún juego.</span>`;
+          statusMsg.textContent = `Sin resultados en CheapShark para "${q}". Usa los enlaces directos de abajo.`;
+          resultsList.innerHTML = `<span class="muted">No se encontró ningún juego en CheapShark.</span>`;
           return;
         }
 
@@ -197,7 +240,6 @@
           deals = deals.filter((d) => String(d.storeID) === selectedStore);
         }
 
-        // Ordenar de más barato a más caro
         deals.sort((a, b) => Number(a.price) - Number(b.price));
 
         if (!deals.length) {
@@ -234,8 +276,8 @@
           `;
         }).join("");
       } catch (err) {
-        statusMsg.textContent = `Error al consultar la API: ${err.message}`;
-        resultsList.innerHTML = `<span class="muted">No se pudo completar la búsqueda.</span>`;
+        statusMsg.textContent = `Error al consultar CheapShark: ${err.message}. Los enlaces directos sí están listos abajo.`;
+        resultsList.innerHTML = `<span class="muted">No se pudo completar la búsqueda en CheapShark.</span>`;
       } finally {
         searchBtn.disabled = false;
         searchBtn.textContent = "Buscar precios";
