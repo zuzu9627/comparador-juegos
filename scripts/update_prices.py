@@ -14,6 +14,8 @@ KRAKENKEYS_API_KEY = (os.getenv("KRAKENKEYS_API_KEY") or "").strip()
 CHEAPSHARK_BASE = "https://www.cheapshark.com/api/1.0"
 KRAKENKEYS_BASE = "https://krakenkeys.com/api/v1/developer"
 
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; GamePriceTracker/1.0)"}
+
 KEY_STORES = [
     {"id": "g2a", "name": "G2A", "search": "https://www.g2a.com/es/search?query={q}"},
     {"id": "kinguin", "name": "Kinguin", "search": "https://www.kinguin.net/es/listing?phrase={q}"},
@@ -28,6 +30,7 @@ KEY_STORES = [
 
 def load_json(path: str, default):
     if not os.path.exists(path):
+        print(f"[INFO] No existe {path}, usando valor por defecto.")
         return default
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
@@ -62,13 +65,15 @@ def build_bearer_header(raw_key: str) -> str:
 
 def fetch_cheapshark_stores() -> dict[str, str]:
     try:
-        r = requests.get(f"{CHEAPSHARK_BASE}/stores", timeout=15)
+        r = requests.get(f"{CHEAPSHARK_BASE}/stores", headers=HEADERS, timeout=15)
         r.raise_for_status()
-        return {
+        stores = {
             str(s["storeID"]): s.get("storeName", f"Store #{s['storeID']}")
             for s in r.json()
             if s.get("isActive") == 1
         }
+        print(f"[OK CHEAPSHARK STORES] {len(stores)} tiendas activas.")
+        return stores
     except Exception as exc:
         print(f"[WARN CHEAPSHARK STORES] {exc}")
         return {}
@@ -77,25 +82,39 @@ def fetch_cheapshark_stores() -> dict[str, str]:
 def fetch_cheapshark(game: str, stores_map: dict[str, str]) -> list[dict]:
     items = []
     try:
-        r = requests.get(f"{CHEAPSHARK_BASE}/games", params={"title": game, "limit": 1}, timeout=15)
+        r = requests.get(
+            f"{CHEAPSHARK_BASE}/games",
+            params={"title": game, "limit": 1},
+            headers=HEADERS,
+            timeout=15,
+        )
         r.raise_for_status()
         matches = r.json()
         if not matches:
+            print(f"[INFO CHEAPSHARK] Sin coincidencias para '{game}'")
             return items
+
         best = matches[0]
-        d = requests.get(f"{CHEAPSHARK_BASE}/games", params={"id": best["gameID"]}, timeout=15)
+        d = requests.get(
+            f"{CHEAPSHARK_BASE}/games",
+            params={"id": best["gameID"]},
+            headers=HEADERS,
+            timeout=15,
+        )
         d.raise_for_status()
         detail = d.json()
         title = detail.get("info", {}).get("title") or best.get("external") or game
+
         for deal in detail.get("deals") or []:
             sid = str(deal.get("storeID"))
-            if sid not in stores_map:
+            if stores_map and sid not in stores_map:
                 continue
+            store_name = stores_map.get(sid, f"Tienda #{sid}")
             items.append({
                 "query": game,
                 "game": title,
                 "store_id": f"cs-{sid}",
-                "store_name": stores_map[sid],
+                "store_name": store_name,
                 "price": float(deal["price"]),
                 "currency": "USD",
                 "retail_price": float(deal.get("retailPrice") or deal["price"]),
@@ -114,7 +133,10 @@ def fetch_krakenkeys(game: str) -> list[dict]:
         print("[INFO KRAKENKEYS] Secret KRAKENKEYS_API_KEY vacío.")
         return []
     items = []
-    headers = {"Authorization": build_bearer_header(KRAKENKEYS_API_KEY)}
+    headers = {
+        **HEADERS,
+        "Authorization": build_bearer_header(KRAKENKEYS_API_KEY),
+    }
     try:
         r = requests.get(
             f"{KRAKENKEYS_BASE}/games/search",
@@ -133,6 +155,7 @@ def fetch_krakenkeys(game: str) -> list[dict]:
         igdb_id = top.get("igdb_id") or top.get("id")
         title = top.get("title") or top.get("name") or game
         if not igdb_id:
+            print(f"[INFO KRAKENKEYS] No se encontró igdb_id para '{game}'")
             return items
 
         detail_resp = requests.get(
@@ -174,6 +197,8 @@ def main() -> None:
 
     config = load_json(CONFIG_PATH, {"alerts": []})
     alerts = config.get("alerts", [])
+    print(f"[INFO] Alertas leídas de {CONFIG_PATH}: {len(alerts)}")
+
     state = load_json(STATE_PATH, {})
     cs_stores = fetch_cheapshark_stores()
     all_results = []
@@ -224,6 +249,7 @@ def main() -> None:
     all_results.sort(key=lambda r: (r["price"] is None, r["price"] if r["price"] is not None else 0))
     save_json(PRICES_PATH, all_results)
     save_json(STATE_PATH, state)
+    print(f"[DONE] Guardadas {len(all_results)} filas en {PRICES_PATH}")
 
 
 if __name__ == "__main__":
