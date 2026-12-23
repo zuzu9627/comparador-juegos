@@ -11,6 +11,16 @@ STATE_PATH = "data/alert_state.json"
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 
+# Tiendas adicionales (sin API pública en CheapShark: se generan enlaces directos)
+KEY_STORES = [
+    {"id": "g2a", "name": "G2A", "search": "https://www.g2a.com/es/search?query={q}"},
+    {"id": "kinguin", "name": "Kinguin", "search": "https://www.kinguin.net/es/listing?phrase={q}"},
+    {"id": "instant-gaming", "name": "Instant Gaming", "search": "https://www.instant-gaming.com/es/busquedas/?query={q}"},
+    {"id": "gamivo", "name": "Gamivo", "search": "https://www.gamivo.com/es/search/{q}"},
+    {"id": "loaded", "name": "Loaded", "search": "https://www.loaded.com/es_es/?q={q}"},
+    {"id": "hrkgame", "name": "HRK Game", "search": "https://www.hrkgame.com/es/games/products/?search={q}"},
+]
+
 
 def load_json(path: str, default):
     if not os.path.exists(path):
@@ -85,10 +95,11 @@ def main() -> None:
     for alert in alerts:
         game_query = str(alert["game"]).strip()
         target = float(alert["target"])
+        q_enc = quote(game_query)
 
         matched_title, deals = fetch_deals_for_game(game_query)
 
-        # Nos quedamos con la mejor oferta por tienda activa
+        # 1) Mejores ofertas por tienda activa en CheapShark
         best_by_store: dict[str, dict] = {}
         for deal in deals:
             store_id = str(deal.get("storeID"))
@@ -116,6 +127,7 @@ def main() -> None:
                 "price": price,
                 "retail_price": info["retail_price"],
                 "savings": info["savings"],
+                "source": "cheapshark",
                 "url": url,
             })
 
@@ -123,25 +135,31 @@ def main() -> None:
             if price <= target:
                 last_notified = state.get(key)
                 if last_notified is None or price < float(last_notified):
+                    # Añadimos los enlaces rápidos a las otras webs en la misma notificación
+                    extra_links = "\n".join(
+                        f"- {s['name']}: {s['search'].format(q=q_enc)}" for s in KEY_STORES
+                    )
                     send_telegram(
                         f"Oferta: {matched_title} a ${price:.2f} USD en {store_name} "
-                        f"(objetivo <= ${target:.2f} USD)\n{url}"
+                        f"(objetivo <= ${target:.2f} USD)\n{url}\n\n"
+                        f"Comparar también en:\n{extra_links}"
                     )
                     state[key] = price
             else:
                 state.pop(key, None)
 
-        # Si el juego no tuvo ofertas en ninguna tienda, dejamos un enlace de respaldo
-        if not best_by_store:
+        # 2) Añadir enlaces directos para las 6 tiendas adicionales
+        for store in KEY_STORES:
             results.append({
                 "query": game_query,
                 "game": matched_title,
-                "store_id": None,
-                "store_name": None,
+                "store_id": store["id"],
+                "store_name": store["name"],
                 "price": None,
                 "retail_price": None,
                 "savings": 0,
-                "url": f"https://www.cheapshark.com/games?title={quote(game_query)}",
+                "source": "direct_link",
+                "url": store["search"].format(q=q_enc),
             })
 
     results.sort(key=lambda r: (r["price"] is None, r["price"] if r["price"] is not None else 0))
