@@ -20,6 +20,9 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ITAD_API_KEY: ${{ secrets.ITAD_API_KEY }}
+          KRAKENKEYS_API_KEY: ${{ secrets.KRAKENKEYS_API_KEY }}
+          NEXARDA_API_KEY: ${{ secrets.NEXARDA_API_KEY }}
         run: python scripts/update_prices.py
       - name: Guardar cambios en el repo
         run: |
