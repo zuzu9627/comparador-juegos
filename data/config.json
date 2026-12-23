@@ -1,0 +1,53 @@
+{
+  "stores": [
+    {
+      "id": "g2a",
+      "name": "G2A",
+      "url": "https://www.g2a.com/es/",
+      "search": "https://www.g2a.com/es/search?query={q}"
+    },
+    {
+      "id": "kinguin",
+      "name": "Kinguin",
+      "url": "https://www.kinguin.net/es",
+      "search": "https://www.kinguin.net/es/listing?phrase={q}"
+    },
+    {
+      "id": "instant-gaming",
+      "name": "Instant Gaming",
+      "url": "https://www.instant-gaming.com/es/",
+      "search": "https://www.instant-gaming.com/es/busquedas/?query={q}"
+    },
+    {
+      "id": "loaded",
+      "name": "Loaded",
+      "url": "https://www.loaded.com/es_es/",
+      "search": "https://www.loaded.com/es_es/?q={q}"
+    },
+    {
+      "id": "fanatical",
+      "name": "Fanatical",
+      "url": "https://www.fanatical.com/es/",
+      "search": "https://www.fanatical.com/es/search?search={q}"
+    },
+    {
+      "id": "gamivo",
+      "name": "Gamivo",
+      "url": "https://www.gamivo.com/es/",
+      "search": "https://www.gamivo.com/es/search/{q}"
+    },
+    {
+      "id": "greenmangaming",
+      "name": "Green Man Gaming",
+      "url": "https://www.greenmangaming.com/es/",
+      "search": "https://www.greenmangaming.com/es/search?query={q}"
+    },
+    {
+      "id": "hrkgame",
+      "name": "HRK Game",
+      "url": "https://www.hrkgame.com/es/",
+      "search": "https://www.hrkgame.com/es/games/products/?search={q}"
+    }
+  ],
+  "alerts": []
+}
