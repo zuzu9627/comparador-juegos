@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Comparador de Precios (CheapShark + KrakenKeys)</title>
+  <title>Comparador de Precios (CheapShark Live)</title>
   <style>
     :root {
       --bg: #0f172a; --card: #1e293b; --text: #f1f5f9;
@@ -46,30 +46,28 @@
 </head>
 <body>
   <div class="container">
-    <h1>Comparador de Precios (CheapShark + KrakenKeys)</h1>
+    <h1>Comparador de Precios (CheapShark Live)</h1>
 
     <div class="card">
       <h2>1. Buscar juego</h2>
       <div class="grid">
         <input id="gameInput" type="text" placeholder="Ej: Cyberpunk 2077, Elden Ring..." />
-        <select id="sourceFilter">
-          <option value="ALL">Todas las fuentes</option>
-          <option value="cheapshark">CheapShark (en vivo)</option>
-          <option value="krakenkeys">KrakenKeys (JSON)</option>
+        <select id="storeFilter">
+          <option value="ALL">Todas las tiendas de CheapShark</option>
         </select>
         <button id="searchBtn" type="button">Buscar precios</button>
       </div>
-      <div id="statusMsg" class="status">Cargando tiendas de CheapShark y caché de <code>data/prices.json</code>...</div>
+      <div id="statusMsg" class="status">Cargando catálogo de tiendas de CheapShark...</div>
     </div>
 
     <div class="card">
-      <h2>2. Top resultados (más barato a más caro)</h2>
+      <h2>2. Top resultados en vivo (CheapShark, precios en USD)</h2>
       <div id="gameInfo"></div>
       <div id="resultsList" class="muted">Escribe un juego y pulsa "Buscar precios".</div>
     </div>
 
     <div class="card">
-      <h2>3. Buscar también en tiendas de claves y comparadores (enlaces directos)</h2>
+      <h2>3. Buscar también en tiendas de claves y comparadores</h2>
       <div id="directLinks" class="muted">Escribe un juego y pulsa "Buscar precios" para generar los enlaces.</div>
     </div>
 
@@ -83,7 +81,7 @@
       <h2>5. Alertas de precio (Telegram via GitHub Actions)</h2>
       <div class="grid">
         <input id="alertGame" type="text" placeholder="Nombre del juego" />
-        <input id="alertPrice" type="number" step="0.01" placeholder="Avisar si baja de (EUR / USD)" />
+        <input id="alertPrice" type="number" step="0.01" placeholder="Avisar si baja de ($ USD)" />
         <button id="addAlertBtn" type="button">Guardar alerta</button>
       </div>
       <div id="alertsList" style="margin-top:12px;"></div>
@@ -100,16 +98,16 @@
       { name: "Gamivo", search: "https://www.gamivo.com/es/search/{q}" },
       { name: "Loaded", search: "https://www.loaded.com/es_es/?q={q}" },
       { name: "HRK Game", search: "https://www.hrkgame.com/es/games/products/?search={q}" },
+      { name: "KrakenKeys", search: "https://krakenkeys.com/" },
       { name: "IsThereAnyDeal", search: "https://isthereanydeal.com/search/?q={q}" },
       { name: "NEXARDA", search: "https://www.nexarda.com/search?q={q}" }
     ];
 
     let csStores = {};
-    let cachedPrices = [];
     let alerts = JSON.parse(localStorage.getItem("game_alerts")) || [];
 
     const gameInput = document.getElementById("gameInput");
-    const sourceFilter = document.getElementById("sourceFilter");
+    const storeFilter = document.getElementById("storeFilter");
     const searchBtn = document.getElementById("searchBtn");
     const statusMsg = document.getElementById("statusMsg");
     const gameInfo = document.getElementById("gameInfo");
@@ -126,35 +124,38 @@
     function renderDirectLinks(query) {
       const qEnc = encodeURIComponent(query);
       directLinks.className = "links-grid";
-      directLinks.innerHTML = KEY_STORES.map(s => `
-        <a class="store-btn" href="${s.search.replace("{q}", qEnc)}" target="_blank" rel="noopener">
-          ${s.name}<span>Buscar &rarr;</span>
-        </a>`).join("");
+      directLinks.innerHTML = KEY_STORES.map(s => {
+        const url = s.search.replace("{q}", qEnc);
+        const label = s.search.includes("{q}") ? "Buscar &rarr;" : "Abrir &rarr;";
+        return `<a class="store-btn" href="${url}" target="_blank" rel="noopener">${s.name}<span>${label}</span></a>`;
+      }).join("");
     }
 
-    async function initData() {
+    async function loadStores() {
       try {
         const res = await fetch(`${CHEAPSHARK_BASE}/stores`);
-        if (res.ok) {
-          const list = await res.json();
-          list.forEach(s => {
-            csStores[String(s.storeID)] = {
-              name: s.storeName,
-              icon: s.images?.icon ? `https://www.cheapshark.com${s.images.icon}` : ""
-            };
-          });
-        }
-      } catch (_) {}
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const list = await res.json();
+        storeFilter.innerHTML = `<option value="ALL">Todas las tiendas de CheapShark</option>`;
+        let activeCount = 0;
 
-      try {
-        const pRes = await fetch("data/prices.json", { cache: "no-store" });
-        if (pRes.ok) {
-          const data = await pRes.json();
-          cachedPrices = Array.isArray(data) ? data : [];
-        }
-      } catch (_) {}
-
-      statusMsg.textContent = `Listo. ${Object.keys(csStores).length} tiendas en CheapShark + ${cachedPrices.filter(p => p.price !== null).length} ofertas en caché JSON.`;
+        list.forEach(s => {
+          csStores[String(s.storeID)] = {
+            name: s.storeName,
+            icon: s.images?.icon ? `https://www.cheapshark.com${s.images.icon}` : ""
+          };
+          if (s.isActive === 1) {
+            activeCount++;
+            const opt = document.createElement("option");
+            opt.value = String(s.storeID);
+            opt.textContent = s.storeName;
+            storeFilter.appendChild(opt);
+          }
+        });
+        statusMsg.textContent = `Listo. ${activeCount} tiendas activas cargadas desde CheapShark.`;
+      } catch (err) {
+        statusMsg.textContent = `Aviso: no se pudo cargar la lista de tiendas (${err.message}).`;
+      }
     }
 
     async function searchGame() {
@@ -165,100 +166,84 @@
       searchBtn.disabled = true;
       searchBtn.textContent = "Buscando...";
       gameInfo.innerHTML = "";
-      resultsList.innerHTML = `<span class="muted">Consultando fuentes...</span>`;
+      resultsList.innerHTML = `<span class="muted">Consultando CheapShark...</span>`;
 
-      let combined = [];
-
-      // 1) Caché JSON (KrakenKeys, etc.)
-      const qLow = q.toLowerCase();
-      cachedPrices.forEach(p => {
-        if (p.price === null || p.source === "direct_link") return;
-        if (String(p.query || "").toLowerCase().includes(qLow) || String(p.game || "").toLowerCase().includes(qLow)) {
-          combined.push({
-            store_name: p.store_name,
-            icon: "",
-            price: Number(p.price),
-            currency: p.currency || "EUR",
-            retail_price: Number(p.retail_price || p.price),
-            savings: Number(p.savings || 0),
-            source: p.source || "json",
-            url: p.url
-          });
-        }
-      });
-
-      // 2) En vivo CheapShark
       try {
         const sRes = await fetch(`${CHEAPSHARK_BASE}/games?title=${encodeURIComponent(q)}&limit=1`);
-        if (sRes.ok) {
-          const matches = await sRes.json();
-          if (Array.isArray(matches) && matches.length) {
-            const best = matches[0];
-            const dRes = await fetch(`${CHEAPSHARK_BASE}/games?id=${encodeURIComponent(best.gameID)}`);
-            if (dRes.ok) {
-              const detail = await dRes.json();
-              const title = detail.info?.title || best.external;
-              const thumb = detail.info?.thumb || best.thumb || "";
-              const minEver = detail.cheapestPriceEver?.price;
-              gameInfo.innerHTML = `
-                <div class="game-header">
-                  ${thumb ? `<img class="game-thumb" src="${thumb}" alt="${title}" />` : ""}
-                  <div>
-                    <strong>${title}</strong>
-                    ${minEver ? `<div class="muted">Mínimo histórico CheapShark: $${Number(minEver).toFixed(2)} USD</div>` : ""}
-                  </div>
-                </div>`;
-              (detail.deals || []).forEach(d => {
-                const st = csStores[String(d.storeID)] || { name: `Tienda #${d.storeID}`, icon: "" };
-                combined.push({
-                  store_name: st.name,
-                  icon: st.icon,
-                  price: Number(d.price),
-                  currency: "USD",
-                  retail_price: Number(d.retailPrice),
-                  savings: Math.round(Number(d.savings) || 0),
-                  source: "cheapshark",
-                  url: `https://www.cheapshark.com/redirect?dealID=${d.dealID}`
-                });
-              });
-            }
-          }
+        if (!sRes.ok) throw new Error(`HTTP ${sRes.status}`);
+        const matches = await sRes.json();
+
+        if (!Array.isArray(matches) || !matches.length) {
+          statusMsg.textContent = `Sin resultados en CheapShark para "${q}". Usa los enlaces de abajo.`;
+          resultsList.innerHTML = `<span class="muted">No se encontró el juego en CheapShark.</span>`;
+          return;
         }
-      } catch (_) {}
 
-      const filter = sourceFilter.value;
-      if (filter !== "ALL") {
-        combined = combined.filter(item => item.source === filter);
-      }
+        const best = matches[0];
+        const dRes = await fetch(`${CHEAPSHARK_BASE}/games?id=${encodeURIComponent(best.gameID)}`);
+        if (!dRes.ok) throw new Error(`HTTP ${dRes.status}`);
+        const detail = await dRes.json();
 
-      combined.sort((a, b) => a.price - b.price);
+        const title = detail.info?.title || best.external;
+        const thumb = detail.info?.thumb || best.thumb || "";
+        const minEver = detail.cheapestPriceEver?.price;
 
-      if (!combined.length) {
-        statusMsg.textContent = `Sin ofertas automáticas para "${q}". Usa los enlaces directos de abajo.`;
-        resultsList.innerHTML = `<span class="muted">No se encontraron precios en las fuentes seleccionadas.</span>`;
-      } else {
-        statusMsg.textContent = `${combined.length} oferta(s) encontradas para "${q}".`;
-        resultsList.innerHTML = combined.map((r, i) => `
-          <div class="top-item">
-            <div class="left">
-              <span class="rank">#${i + 1}</span>
-              ${r.icon ? `<img class="store-icon" src="${r.icon}" alt="${r.store_name}" />` : ""}
-              <div>
-                <strong>${r.store_name}</strong>
-                <span class="badge">${r.source}</span>
-                ${r.savings > 0 ? `<span class="discount">-${r.savings}%</span>` : ""}
-                <div><a href="${r.url}" target="_blank" rel="noopener">Ir a la oferta &rarr;</a></div>
+        gameInfo.innerHTML = `
+          <div class="game-header">
+            ${thumb ? `<img class="game-thumb" src="${thumb}" alt="${title}" />` : ""}
+            <div>
+              <strong>${title}</strong>
+              ${minEver ? `<div class="muted">Mínimo histórico CheapShark: $${Number(minEver).toFixed(2)} USD</div>` : ""}
+            </div>
+          </div>`;
+
+        const selectedStore = storeFilter.value;
+        let deals = Array.isArray(detail.deals) ? detail.deals : [];
+
+        if (selectedStore !== "ALL") {
+          deals = deals.filter(d => String(d.storeID) === selectedStore);
+        }
+
+        deals.sort((a, b) => Number(a.price) - Number(b.price));
+
+        if (!deals.length) {
+          statusMsg.textContent = `Se encontró "${title}", pero no hay ofertas para ese filtro.`;
+          resultsList.innerHTML = `<span class="muted">Sin ofertas disponibles en CheapShark con ese filtro.</span>`;
+          return;
+        }
+
+        statusMsg.textContent = `${deals.length} oferta(s) encontradas para "${title}" (precios en USD).`;
+        resultsList.innerHTML = deals.map((d, i) => {
+          const st = csStores[String(d.storeID)] || { name: `Tienda #${d.storeID}`, icon: "" };
+          const price = Number(d.price);
+          const retail = Number(d.retailPrice);
+          const savings = Math.round(Number(d.savings) || 0);
+          const url = `https://www.cheapshark.com/redirect?dealID=${d.dealID}`;
+
+          return `
+            <div class="top-item">
+              <div class="left">
+                <span class="rank">#${i + 1}</span>
+                ${st.icon ? `<img class="store-icon" src="${st.icon}" alt="${st.name}" />` : ""}
+                <div>
+                  <strong>${st.name}</strong>
+                  ${savings > 0 ? `<span class="discount">-${savings}%</span>` : ""}
+                  <div><a href="${url}" target="_blank" rel="noopener">Ir a la oferta &rarr;</a></div>
+                </div>
               </div>
-            </div>
-            <div class="price-box">
-              <span class="price">${r.price.toFixed(2)} ${r.currency}</span>
-              ${r.retail_price > r.price ? `<span class="retail">${r.retail_price.toFixed(2)}</span>` : ""}
-            </div>
-          </div>`).join("");
+              <div class="price-box">
+                <span class="price">$${price.toFixed(2)}</span>
+                ${retail > price ? `<span class="retail">$${retail.toFixed(2)}</span>` : ""}
+              </div>
+            </div>`;
+        }).join("");
+      } catch (err) {
+        statusMsg.textContent = `Error al consultar CheapShark: ${err.message}.`;
+        resultsList.innerHTML = `<span class="muted">No se pudo completar la búsqueda.</span>`;
+      } finally {
+        searchBtn.disabled = false;
+        searchBtn.textContent = "Buscar precios";
       }
-
-      searchBtn.disabled = false;
-      searchBtn.textContent = "Buscar precios";
     }
 
     async function loadFreeGames() {
@@ -281,7 +266,7 @@
             <a href="${g.game_url}" target="_blank" rel="noopener">Jugar gratis &rarr;</a>
           </div>`).join("");
       } catch (err) {
-        freeList.textContent = `No se pudo cargar FreeToGame desde el navegador (${err.message}).`;
+        freeList.textContent = `No se pudo cargar FreeToGame (${err.message}).`;
       } finally {
         freeBtn.disabled = false;
         freeBtn.textContent = "Cargar 10 juegos gratis destacados";
@@ -295,7 +280,7 @@
       }
       alertsList.innerHTML = alerts.map((a, i) => `
         <div class="top-item">
-          <div><strong>${a.game}</strong><span class="muted" style="margin-left:8px;">Objetivo &le; ${Number(a.target).toFixed(2)}</span></div>
+          <div><strong>${a.game}</strong><span class="muted" style="margin-left:8px;">Objetivo &le; $${Number(a.target).toFixed(2)} USD</span></div>
           <button class="danger" type="button" data-idx="${i}">Quitar</button>
         </div>`).join("");
       alertsList.querySelectorAll("button[data-idx]").forEach(btn => {
@@ -331,7 +316,7 @@
     gameInput.addEventListener("keydown", e => { if (e.key === "Enter") searchGame(); });
 
     renderAlerts();
-    initData();
+    loadStores();
   </script>
 </body>
 </html>
