@@ -1,302 +1,171 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="es">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Comparador de Juegos</title>
-    <style>
-      :root {
-        --bg: #0f172a;
-        --card: #1e293b;
-        --text: #f1f5f9;
-        --muted: #94a3b8;
-        --accent: #38bdf8;
-        --green: #22c55e;
-        --danger: #ef4444;
-        --border: #334155;
-      }
-      * {
-        box-sizing: border-box;
-        font-family:
-          system-ui,
-          -apple-system,
-          sans-serif;
-      }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--text);
-        padding: 24px;
-      }
-      .container {
-        max-width: 980px;
-        margin: 0 auto;
-      }
-      h1 {
-        margin-top: 0;
-        font-size: 1.7rem;
-      }
-      h2 {
-        font-size: 1.15rem;
-        margin-top: 0;
-        color: var(--accent);
-      }
-      .card {
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 18px;
-        margin-bottom: 18px;
-      }
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 10px;
-      }
-      input,
-      select,
-      button {
-        padding: 10px 12px;
-        border-radius: 8px;
-        border: 1px solid var(--border);
-        background: #0b1220;
-        color: var(--text);
-        font-size: 0.95rem;
-      }
-      button {
-        background: var(--accent);
-        color: #0b1220;
-        font-weight: 600;
-        border: none;
-        cursor: pointer;
-      }
-      button:hover {
-        opacity: 0.9;
-      }
-      button.danger {
-        background: var(--danger);
-        color: #fff;
-        padding: 6px 10px;
-        font-size: 0.8rem;
-      }
-      button.secondary {
-        background: #334155;
-        color: var(--text);
-      }
-      .top-item {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 12px;
-        border-bottom: 1px solid var(--border);
-      }
-      .top-item:last-child {
-        border-bottom: none;
-      }
-      .rank {
-        font-weight: 800;
-        width: 32px;
-        color: var(--accent);
-        font-size: 1.1rem;
-      }
-      .price {
-        font-weight: 700;
-        color: var(--green);
-        font-size: 1.1rem;
-      }
-      .muted {
-        color: var(--muted);
-        font-size: 0.85rem;
-      }
-      .badge {
-        background: #0b1220;
-        border: 1px solid var(--border);
-        padding: 4px 8px;
-        border-radius: 999px;
-        font-size: 0.78rem;
-        margin-right: 6px;
-      }
-      a {
-        color: var(--accent);
-        text-decoration: none;
-        font-size: 0.9rem;
-      }
-    </style>
-  </head>
-  <body>
-    <div class="container">
-      <h1>Comparador de Precios de Juegos</h1>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Comparador de Juegos</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
+    .container { max-width: 980px; margin: 0 auto; }
+    h1 { margin-top: 0; font-size: 1.7rem; }
+    h2 { font-size: 1.15rem; margin-top: 0; color: var(--accent); }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px; margin-bottom: 18px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    input, select, button {
+      padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0b1220; color: var(--text); font-size: 0.95rem;
+    }
+    button {
+      background: var(--accent); color: #0b1220; font-weight: 600;
+      border: none; cursor: pointer;
+    }
+    button:hover { opacity: 0.9; }
+    button.danger { background: var(--danger); color: #fff; padding: 6px 10px; font-size: 0.8rem; }
+    button.secondary { background: #334155; color: var(--text); }
+    .top-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px; border-bottom: 1px solid var(--border); gap: 12px;
+    }
+    .top-item:last-child { border-bottom: none; }
+    .rank { font-weight: 800; width: 32px; color: var(--accent); font-size: 1.1rem; }
+    .price { font-weight: 700; color: var(--green); font-size: 1.1rem; white-space: nowrap; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .badge {
+      background: #0b1220; border: 1px solid var(--border);
+      padding: 3px 8px; border-radius: 999px; font-size: 0.75rem; margin-left: 6px;
+      color: var(--muted);
+    }
+    .badge.live { color: #22c55e; border-color: rgba(34, 197, 94, 0.4); }
+    a { color: var(--accent); text-decoration: none; font-size: 0.9rem; }
+    .status { margin-top: 8px; font-size: 0.85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Comparador de Precios de Juegos</h1>
 
-      <div class="card">
-        <h2>1. Buscar juego en tus webs</h2>
-        <div class="grid">
-          <input
-            id="gameInput"
-            type="text"
-            placeholder="Ej: Elden Ring, Cyberpunk 2077..."
-          />
-          <select id="storeFilter">
-            <option value="ALL">Todas las webs de la colección</option>
-          </select>
-          <button onclick="searchGame()">Buscar / Generar Top</button>
-        </div>
-        <p class="muted" style="margin-bottom: 0">
-          Lee precios cacheados en <code>data/prices.json</code> y genera
-          enlaces directos de búsqueda a cada tienda.
-        </p>
+    <div class="card">
+      <h2>1. Buscar juego en tus webs</h2>
+      <div class="grid">
+        <input id="gameInput" type="text" placeholder="Ej: Elden Ring, Cyberpunk 2077..." />
+        <select id="storeFilter">
+          <option value="ALL">Todas las webs de la colección</option>
+        </select>
+        <button id="searchBtn" onclick="searchGame()">Buscar / Generar Top</button>
       </div>
-
-      <div class="card">
-        <h2>2. Top resultados</h2>
-        <div id="resultsList" class="muted">
-          Escribe el nombre de un juego y pulsa "Buscar".
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>3. Alertas de precio (Telegram via GitHub Actions)</h2>
-        <div class="grid">
-          <input id="alertGame" type="text" placeholder="Nombre del juego" />
-          <input
-            id="alertPrice"
-            type="number"
-            step="0.01"
-            placeholder="Avisar si baja de (€)"
-          />
-          <button onclick="addAlert()">Guardar alerta</button>
-        </div>
-        <div id="alertsList" style="margin-top: 12px"></div>
-        <button
-          class="secondary"
-          style="margin-top: 10px"
-          onclick="exportConfig()"
-        >
-          Descargar data/config.json
-        </button>
-      </div>
-
-      <div class="card">
-        <h2>4. Colección dinámica de webs</h2>
-        <div class="grid">
-          <input
-            id="newStoreName"
-            type="text"
-            placeholder="Nombre (ej: Eneba)"
-          />
-          <input
-            id="newStoreUrl"
-            type="url"
-            placeholder="URL base (https://...)"
-          />
-          <input
-            id="newStoreSearch"
-            type="text"
-            placeholder="Patrón búsqueda con {q}"
-          />
-          <button onclick="addStore()">+ Agregar web</button>
-        </div>
-        <div id="storesList" style="margin-top: 12px"></div>
+      <div id="searchStatus" class="status">
+        Consulta <strong>CheapShark en vivo</strong> (Fanatical, Green Man Gaming y más) + tus enlaces directos y <code>data/prices.json</code>.
       </div>
     </div>
 
-    <script>
-      const FALLBACK_STORES = [
-        {
-          id: "g2a",
-          name: "G2A",
-          url: "https://www.g2a.com/es/",
-          search: "https://www.g2a.com/es/search?query={q}",
-        },
-        {
-          id: "kinguin",
-          name: "Kinguin",
-          url: "https://www.kinguin.net/es",
-          search: "https://www.kinguin.net/es/listing?phrase={q}",
-        },
-        {
-          id: "instant-gaming",
-          name: "Instant Gaming",
-          url: "https://www.instant-gaming.com/es/",
-          search: "https://www.instant-gaming.com/es/busquedas/?query={q}",
-        },
-        {
-          id: "loaded",
-          name: "Loaded",
-          url: "https://www.loaded.com/es_es/",
-          search: "https://www.loaded.com/es_es/?q={q}",
-        },
-        {
-          id: "fanatical",
-          name: "Fanatical",
-          url: "https://www.fanatical.com/es/",
-          search: "https://www.fanatical.com/es/search?search={q}",
-        },
-        {
-          id: "gamivo",
-          name: "Gamivo",
-          url: "https://www.gamivo.com/es/",
-          search: "https://www.gamivo.com/es/search/{q}",
-        },
-        {
-          id: "greenmangaming",
-          name: "Green Man Gaming",
-          url: "https://www.greenmangaming.com/es/",
-          search: "https://www.greenmangaming.com/es/search?query={q}",
-        },
-        {
-          id: "hrkgame",
-          name: "HRK Game",
-          url: "https://www.hrkgame.com/es/",
-          search: "https://www.hrkgame.com/es/games/products/?search={q}",
-        },
-      ];
+    <div class="card">
+      <h2>2. Top resultados</h2>
+      <div id="resultsList" class="muted">Escribe el nombre de un juego y pulsa "Buscar".</div>
+    </div>
 
-      let stores = JSON.parse(localStorage.getItem("game_stores")) || null;
-      let alerts = JSON.parse(localStorage.getItem("game_alerts")) || null;
-      let cachedPrices = [];
+    <div class="card">
+      <h2>3. Alertas de precio (Telegram via GitHub Actions)</h2>
+      <div class="grid">
+        <input id="alertGame" type="text" placeholder="Nombre del juego" />
+        <input id="alertPrice" type="number" step="0.01" placeholder="Avisar si baja de (€ / $)" />
+        <button onclick="addAlert()">Guardar alerta</button>
+      </div>
+      <div id="alertsList" style="margin-top:12px;"></div>
+      <button class="secondary" style="margin-top:10px;" onclick="exportConfig()">Descargar data/config.json</button>
+    </div>
 
-      async function init() {
-        try {
-          const cfgResp = await fetch("data/config.json", {
-            cache: "no-store",
-          });
-          if (cfgResp.ok) {
-            const cfg = await cfgResp.json();
-            if (!stores && Array.isArray(cfg.stores)) stores = cfg.stores;
-            if (!alerts && Array.isArray(cfg.alerts)) alerts = cfg.alerts;
-          }
-        } catch (_) {}
+    <div class="card">
+      <h2>4. Colección dinámica de webs</h2>
+      <div class="grid">
+        <input id="newStoreName" type="text" placeholder="Nombre (ej: Eneba)" />
+        <input id="newStoreUrl" type="url" placeholder="URL base (https://...)" />
+        <input id="newStoreSearch" type="text" placeholder="Patrón búsqueda con {q}" />
+        <button onclick="addStore()">+ Agregar web</button>
+      </div>
+      <div id="storesList" style="margin-top:12px;"></div>
+    </div>
+  </div>
 
-        if (!stores) stores = FALLBACK_STORES;
-        if (!alerts) alerts = [];
+  <script>
+    const FALLBACK_STORES = [
+      { id: "g2a", name: "G2A", url: "https://www.g2a.com/es/", search: "https://www.g2a.com/es/search?query={q}" },
+      { id: "kinguin", name: "Kinguin", url: "https://www.kinguin.net/es", search: "https://www.kinguin.net/es/listing?phrase={q}" },
+      { id: "instant-gaming", name: "Instant Gaming", url: "https://www.instant-gaming.com/es/", search: "https://www.instant-gaming.com/es/busquedas/?query={q}" },
+      { id: "loaded", name: "Loaded", url: "https://www.loaded.com/es_es/", search: "https://www.loaded.com/es_es/?q={q}" },
+      { id: "fanatical", name: "Fanatical", url: "https://www.fanatical.com/es/", search: "https://www.fanatical.com/es/search?search={q}" },
+      { id: "gamivo", name: "Gamivo", url: "https://www.gamivo.com/es/", search: "https://www.gamivo.com/es/search/{q}" },
+      { id: "greenmangaming", name: "Green Man Gaming", url: "https://www.greenmangaming.com/es/", search: "https://www.greenmangaming.com/es/search?query={q}" },
+      { id: "hrkgame", name: "HRK Game", url: "https://www.hrkgame.com/es/", search: "https://www.hrkgame.com/es/games/products/?search={q}" }
+    ];
 
-        try {
-          const pResp = await fetch("data/prices.json", { cache: "no-store" });
-          if (pResp.ok) {
-            const pData = await pResp.json();
-            cachedPrices = Array.isArray(pData) ? pData : [];
-          }
-        } catch (_) {}
+    // Mapeo entre IDs de CheapShark y los IDs locales de tu colección
+    const CHEAPSHARK_TO_LOCAL = {
+      "3": "greenmangaming",
+      "15": "fanatical"
+    };
 
-        save();
-      }
+    let stores = JSON.parse(localStorage.getItem("game_stores")) || null;
+    let alerts = JSON.parse(localStorage.getItem("game_alerts")) || null;
+    let cachedPrices = [];
 
-      function save() {
-        localStorage.setItem("game_stores", JSON.stringify(stores));
-        localStorage.setItem("game_alerts", JSON.stringify(alerts));
-        renderStores();
-        renderAlerts();
-      }
+    async function init() {
+      try {
+        const cfgResp = await fetch("data/config.json", { cache: "no-store" });
+        if (cfgResp.ok) {
+          const cfg = await cfgResp.json();
+          if (!stores && Array.isArray(cfg.stores)) stores = cfg.stores;
+          if (!alerts && Array.isArray(cfg.alerts)) alerts = cfg.alerts;
+        }
+      } catch (_) {}
 
-      function renderStores() {
-        const filter = document.getElementById("storeFilter");
-        const list = document.getElementById("storesList");
-        filter.innerHTML = `<option value="ALL">Todas las webs de la colección (${stores.length})</option>`;
-        list.innerHTML = "";
+      if (!stores) stores = FALLBACK_STORES;
+      if (!alerts) alerts = [];
 
-        stores.forEach((s, idx) => {
-          filter.innerHTML += `<option value="${s.id}">${s.name}</option>`;
-          list.innerHTML += `
+      try {
+        const pResp = await fetch("data/prices.json", { cache: "no-store" });
+        if (pResp.ok) {
+          const pData = await pResp.json();
+          cachedPrices = Array.isArray(pData) ? pData : [];
+        }
+      } catch (_) {}
+
+      document.getElementById("gameInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") searchGame();
+      });
+
+      save();
+    }
+
+    function save() {
+      localStorage.setItem("game_stores", JSON.stringify(stores));
+      localStorage.setItem("game_alerts", JSON.stringify(alerts));
+      renderStores();
+      renderAlerts();
+    }
+
+    function renderStores() {
+      const filter = document.getElementById("storeFilter");
+      const list = document.getElementById("storesList");
+      filter.innerHTML = `<option value="ALL">Todas las webs de la colección (${stores.length})</option>`;
+      list.innerHTML = "";
+
+      stores.forEach((s, idx) => {
+        filter.innerHTML += `<option value="${s.id}">${s.name}</option>`;
+        list.innerHTML += `
           <div class="top-item">
             <div>
               <strong>${s.name}</strong>
@@ -304,129 +173,168 @@
             </div>
             <button class="danger" onclick="removeStore(${idx})">Eliminar</button>
           </div>`;
-        });
-      }
+      });
+    }
 
-      function renderAlerts() {
-        const list = document.getElementById("alertsList");
-        if (!alerts.length) {
-          list.innerHTML = `<span class="muted">No tienes alertas configuradas todavía.</span>`;
-          return;
-        }
-        list.innerHTML = alerts
-          .map(
-            (a, i) => `
+    function renderAlerts() {
+      const list = document.getElementById("alertsList");
+      if (!alerts.length) {
+        list.innerHTML = `<span class="muted">No tienes alertas configuradas todavía.</span>`;
+        return;
+      }
+      list.innerHTML = alerts.map((a, i) => `
         <div class="top-item">
           <div>
             <strong>${a.game}</strong>
-            <span class="badge">Objetivo &le; ${Number(a.target).toFixed(2)} €</span>
+            <span class="badge">Objetivo &le; ${Number(a.target).toFixed(2)}</span>
           </div>
           <button class="danger" onclick="removeAlert(${i})">Quitar</button>
-        </div>`,
-          )
-          .join("");
+        </div>`).join("");
+    }
+
+    function addStore() {
+      const name = document.getElementById("newStoreName").value.trim();
+      const url = document.getElementById("newStoreUrl").value.trim();
+      const search = document.getElementById("newStoreSearch").value.trim() || `${url}?q={q}`;
+      if (!name || !url) return alert("Pon al menos nombre y URL.");
+      stores.push({ id: name.toLowerCase().replace(/\s+/g, "-"), name, url, search });
+      document.getElementById("newStoreName").value = "";
+      document.getElementById("newStoreUrl").value = "";
+      document.getElementById("newStoreSearch").value = "";
+      save();
+    }
+
+    function removeStore(i) { stores.splice(i, 1); save(); }
+
+    function addAlert() {
+      const game = document.getElementById("alertGame").value.trim();
+      const target = parseFloat(document.getElementById("alertPrice").value);
+      if (!game || isNaN(target)) return alert("Introduce juego y precio objetivo.");
+      alerts.push({ game, target });
+      document.getElementById("alertGame").value = "";
+      document.getElementById("alertPrice").value = "";
+      save();
+    }
+
+    function removeAlert(i) { alerts.splice(i, 1); save(); }
+
+    async function fetchCheapSharkLive(query) {
+      const liveMap = {};
+      let matchedTitle = null;
+
+      try {
+        const searchResp = await fetch(
+          `https://www.cheapshark.com/api/1.0/games?title=${encodeURIComponent(query)}&limit=1`
+        );
+        if (!searchResp.ok) return { liveMap, matchedTitle };
+        const games = await searchResp.json();
+        if (!Array.isArray(games) || !games.length) return { liveMap, matchedTitle };
+
+        const gameID = games[0].gameID;
+        matchedTitle = games[0].external;
+
+        const detailResp = await fetch(
+          `https://www.cheapshark.com/api/1.0/games?id=${encodeURIComponent(gameID)}`
+        );
+        if (!detailResp.ok) return { liveMap, matchedTitle };
+        const detail = await detailResp.json();
+
+        for (const deal of detail.deals || []) {
+          const localId = CHEAPSHARK_TO_LOCAL[String(deal.storeID)];
+          if (!localId) continue;
+          const price = Number(deal.price);
+          if (!liveMap[localId] || price < liveMap[localId].price) {
+            liveMap[localId] = {
+              price,
+              url: `https://www.cheapshark.com/redirect?dealID=${deal.dealID}`
+            };
+          }
+        }
+      } catch (_) {
+        // Si falla la red/API, seguimos mostrando los enlaces y la caché local
       }
 
-      function addStore() {
-        const name = document.getElementById("newStoreName").value.trim();
-        const url = document.getElementById("newStoreUrl").value.trim();
-        const search =
-          document.getElementById("newStoreSearch").value.trim() ||
-          `${url}?q={q}`;
-        if (!name || !url) return alert("Pon al menos nombre y URL.");
-        stores.push({
-          id: name.toLowerCase().replace(/\s+/g, "-"),
-          name,
-          url,
-          search,
-        });
-        document.getElementById("newStoreName").value = "";
-        document.getElementById("newStoreUrl").value = "";
-        document.getElementById("newStoreSearch").value = "";
-        save();
+      return { liveMap, matchedTitle };
+    }
+
+    async function searchGame() {
+      const q = document.getElementById("gameInput").value.trim();
+      const selected = document.getElementById("storeFilter").value;
+      const container = document.getElementById("resultsList");
+      const status = document.getElementById("searchStatus");
+      const btn = document.getElementById("searchBtn");
+      if (!q) return alert("Escribe el nombre de un juego.");
+
+      btn.disabled = true;
+      btn.textContent = "Buscando...";
+      status.textContent = `Consultando CheapShark en vivo para "${q}"...`;
+
+      const { liveMap, matchedTitle } = await fetchCheapSharkLive(q);
+
+      btn.disabled = false;
+      btn.textContent = "Buscar / Generar Top";
+
+      const liveCount = Object.keys(liveMap).length;
+      if (matchedTitle) {
+        status.innerHTML = `Resultado en CheapShark: <strong>${matchedTitle}</strong> (${liveCount} tienda(s) de tu colección con precio en vivo en USD).`;
+      } else {
+        status.textContent = `Sin coincidencia en CheapShark para "${q}". Mostrando enlaces directos y caché local.`;
       }
 
-      function removeStore(i) {
-        stores.splice(i, 1);
-        save();
-      }
+      const targetStores = selected === "ALL" ? stores : stores.filter(s => s.id === selected);
+      const qEnc = encodeURIComponent(q);
 
-      function addAlert() {
-        const game = document.getElementById("alertGame").value.trim();
-        const target = parseFloat(document.getElementById("alertPrice").value);
-        if (!game || isNaN(target))
-          return alert("Introduce juego y precio objetivo.");
-        alerts.push({ game, target });
-        document.getElementById("alertGame").value = "";
-        document.getElementById("alertPrice").value = "";
-        save();
-      }
+      const rows = targetStores.map(s => {
+        const live = liveMap[s.id];
+        const cached = cachedPrices.find(
+          p => p.store_id === s.id && String(p.game).toLowerCase().includes(q.toLowerCase()) && p.price !== null
+        );
 
-      function removeAlert(i) {
-        alerts.splice(i, 1);
-        save();
-      }
-
-      function searchGame() {
-        const q = document.getElementById("gameInput").value.trim();
-        const selected = document.getElementById("storeFilter").value;
-        const container = document.getElementById("resultsList");
-        if (!q) return alert("Escribe el nombre de un juego.");
-
-        const targetStores =
-          selected === "ALL" ? stores : stores.filter((s) => s.id === selected);
-        const qEnc = encodeURIComponent(q);
-
-        const rows = targetStores.map((s) => {
-          const match = cachedPrices.find(
-            (p) =>
-              p.store_id === s.id &&
-              String(p.game).toLowerCase().includes(q.toLowerCase()),
-          );
+        if (live) {
           return {
             store: s.name,
-            link: match?.url || s.search.replace("{q}", qEnc),
-            price: match && match.price !== null ? Number(match.price) : null,
+            link: live.url,
+            price: live.price,
+            currency: "USD",
+            source: "En vivo"
           };
-        });
+        }
+        if (cached) {
+          return {
+            store: s.name,
+            link: cached.url || s.search.replace("{q}", qEnc),
+            price: Number(cached.price),
+            currency: "€",
+            source: "JSON"
+          };
+        }
+        return {
+          store: s.name,
+          link: s.search.replace("{q}", qEnc),
+          price: null,
+          currency: "",
+          source: ""
+        };
+      });
 
-        rows.sort((a, b) => {
-          if (a.price !== null && b.price !== null) return a.price - b.price;
-          if (a.price !== null) return -1;
-          if (b.price !== null) return 1;
-          return a.store.localeCompare(b.store);
-        });
+      rows.sort((a, b) => {
+        if (a.price !== null && b.price !== null) return a.price - b.price;
+        if (a.price !== null) return -1;
+        if (b.price !== null) return 1;
+        return a.store.localeCompare(b.store);
+      });
 
-        container.innerHTML = rows
-          .map(
-            (r, i) => `
+      container.innerHTML = rows.map((r, i) => `
         <div class="top-item">
           <div style="display:flex; align-items:center; gap:10px;">
             <span class="rank">#${i + 1}</span>
             <div>
               <strong>${r.store}</strong>
-              <div><a href="${r.link}" target="_blank" rel="noopener">Abrir búsqueda para "${q}" &rarr;</a></div>
+              ${r.source ? `<span class="badge ${r.source === 'En vivo' ? 'live' : ''}">${r.source}</span>` : ''}
+              <div><a href="${r.link}" target="_blank" rel="noopener">${r.source === 'En vivo' ? 'Ir a la oferta' : `Abrir búsqueda para "${q}"`} &rarr;</a></div>
             </div>
           </div>
-          <div class="${r.price !== null ? "price" : "muted"}">
-            ${r.price !== null ? r.price.toFixed(2) + " €" : "Sin precio en JSON"}
+          <div class="${r.price !== null ? 'price' : 'muted'}">
+            ${r.price !== null ? `${r.price.toFixed(2)}${r.currency}` : 'Solo enlace directo'}
           </div>
-        </div>`,
-          )
-          .join("");
-      }
-
-      function exportConfig() {
-        const blob = new Blob([JSON.stringify({ stores, alerts }, null, 2)], {
-          type: "application/json",
-        });
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "config.json";
-        a.click();
-      }
-
-      init();
-    </script>
-  </body>
-</html>
+        </div>`).join
