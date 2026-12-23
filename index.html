@@ -335,6 +335,20 @@
             </div>
           </div>
           <div class="${r.price !== null ? 'price' : 'muted'}">
-            ${r.price !== null ? `${r.price.toFixed(2)}${r.currency}` : 'Solo enlace directo'}
+            ${r.price !== null ? `${r.price.toFixed(2)} ${r.currency}` : 'Solo enlace directo'}
           </div>
-        </div>`).join
+        </div>`).join("");
+    }
+
+    function exportConfig() {
+      const blob = new Blob([JSON.stringify({ stores, alerts }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "config.json";
+      a.click();
+    }
+
+    init();
+  </script>
+</body>
+</html>
