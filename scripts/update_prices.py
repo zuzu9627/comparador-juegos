@@ -10,14 +10,13 @@ STATE_PATH = "data/alert_state.json"
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 
-ITAD_API_KEY = os.getenv("ITAD_API_KEY")
-KRAKENKEYS_API_KEY = os.getenv("KRAKENKEYS_API_KEY")
-NEXARDA_API_KEY = os.getenv("NEXARDA_API_KEY")
+ITAD_API_KEY = (os.getenv("ITAD_API_KEY") or "").strip()
+KRAKENKEYS_API_KEY = (os.getenv("KRAKENKEYS_API_KEY") or "").strip()
+NEXARDA_API_KEY = (os.getenv("NEXARDA_API_KEY") or "").strip()
 
 CHEAPSHARK_BASE = "https://www.cheapshark.com/api/1.0"
 ITAD_BASE = "https://api.isthereanydeal.com"
-KRAKENKEYS_BASE = "https://api.krakenkeys.com/v1"
-NEXARDA_BASE = "https://www.nexarda.com/api/v3"
+KRAKENKEYS_BASE = "https://krakenkeys.com/api/v1/developer"
 
 KEY_STORES = [
     {"id": "g2a", "name": "G2A", "search": "https://www.g2a.com/es/search?query={q}"},
@@ -51,16 +50,29 @@ def send_telegram(text: str) -> None:
             json={"chat_id": TELEGRAM_CHAT_ID, "text": text, "disable_web_page_preview": True},
             timeout=15,
         )
-    except requests.RequestException:
-        pass
+    except requests.RequestException as exc:
+        print(f"[WARN TELEGRAM] {exc}")
+
+
+def build_bearer_header(raw_key: str) -> str:
+    if not raw_key:
+        return ""
+    if raw_key.lower().startswith("bearer "):
+        return raw_key
+    return f"Bearer {raw_key}"
 
 
 def fetch_cheapshark_stores() -> dict[str, str]:
     try:
         r = requests.get(f"{CHEAPSHARK_BASE}/stores", timeout=15)
         r.raise_for_status()
-        return {str(s["storeID"]): s.get("storeName", f"Store #{s['storeID']}") for s in r.json() if s.get("isActive") == 1}
-    except requests.RequestException:
+        return {
+            str(s["storeID"]): s.get("storeName", f"Store #{s['storeID']}")
+            for s in r.json()
+            if s.get("isActive") == 1
+        }
+    except Exception as exc:
+        print(f"[WARN CHEAPSHARK STORES] {exc}")
         return {}
 
 
@@ -93,8 +105,9 @@ def fetch_cheapshark(game: str, stores_map: dict[str, str]) -> list[dict]:
                 "source": "cheapshark",
                 "url": f"https://www.cheapshark.com/redirect?dealID={deal['dealID']}",
             })
-    except requests.RequestException:
-        pass
+        print(f"[OK CHEAPSHARK] {game}: {len(items)} ofertas")
+    except Exception as exc:
+        print(f"[ERROR CHEAPSHARK] {game}: {exc}")
     return items
 
 
@@ -102,47 +115,57 @@ def fetch_itad(game: str) -> list[dict]:
     if not ITAD_API_KEY:
         return []
     items = []
+    headers = {"ITAD-API-Key": ITAD_API_KEY}
     try:
         s = requests.get(
             f"{ITAD_BASE}/games/search/v1",
-            params={"key": ITAD_API_KEY, "title": game, "results": 1},
+            params={"title": game, "results": 5},
+            headers=headers,
             timeout=15,
         )
         s.raise_for_status()
         hits = s.json()
         if not hits:
+            print(f"[INFO ITAD] Sin coincidencias para '{game}'")
             return items
-        game_id = hits[0]["id"]
+
+        game_uuid = hits[0]["id"]
         title = hits[0].get("title", game)
 
         p = requests.post(
             f"{ITAD_BASE}/games/prices/v3",
-            params={"key": ITAD_API_KEY, "country": "ES"},
-            json=[game_id],
+            params={"country": "ES"},
+            headers=headers,
+            json=[game_uuid],
             timeout=15,
         )
         p.raise_for_status()
         data = p.json()
         if not data:
             return items
+
         for deal in data[0].get("deals", []):
-            price_info = deal.get("price", {})
-            reg_info = deal.get("regular", {})
-            shop = deal.get("shop", {})
+            price_info = deal.get("price") or {}
+            reg_info = deal.get("regular") or {}
+            shop = deal.get("shop") or {}
+            amount = price_info.get("amount")
+            if amount is None:
+                continue
             items.append({
                 "query": game,
                 "game": title,
                 "store_id": f"itad-{shop.get('id', 'unknown')}",
                 "store_name": shop.get("name", "ITAD Store"),
-                "price": float(price_info.get("amount", 0)),
+                "price": float(amount),
                 "currency": price_info.get("currency", "EUR"),
-                "retail_price": float(reg_info.get("amount", price_info.get("amount", 0))),
-                "savings": int(deal.get("cut", 0)),
+                "retail_price": float(reg_info.get("amount") or amount),
+                "savings": int(deal.get("cut") or 0),
                 "source": "itad",
                 "url": deal.get("url", ""),
             })
-    except requests.RequestException:
-        pass
+        print(f"[OK ITAD] {game}: {len(items)} ofertas")
+    except Exception as exc:
+        print(f"[ERROR ITAD] {game}: {exc}")
     return items
 
 
@@ -150,79 +173,76 @@ def fetch_krakenkeys(game: str) -> list[dict]:
     if not KRAKENKEYS_API_KEY:
         return []
     items = []
+    headers = {"Authorization": build_bearer_header(KRAKENKEYS_API_KEY)}
     try:
         r = requests.get(
             f"{KRAKENKEYS_BASE}/games/search",
-            params={"q": game},
-            headers={"Authorization": f"Bearer {KRAKENKEYS_API_KEY}"},
+            params={"query": game},
+            headers=headers,
             timeout=15,
         )
         r.raise_for_status()
-        data = r.json()
-        games = data.get("results") or data.get("data") or []
+        payload = r.json()
+        games = payload.get("results") or payload.get("data") or (payload if isinstance(payload, list) else [])
         if not games:
+            print(f"[INFO KRAKENKEYS] Sin coincidencias para '{game}'")
             return items
+
         top = games[0]
+        igdb_id = top.get("igdb_id") or top.get("id")
         title = top.get("title") or top.get("name") or game
-        for offer in top.get("offers", []):
+        if not igdb_id:
+            return items
+
+        detail_resp = requests.get(
+            f"{KRAKENKEYS_BASE}/games/{igdb_id}",
+            params={"currency": "EUR", "keyshops": "true"},
+            headers=headers,
+            timeout=15,
+        )
+        detail_resp.raise_for_status()
+        detail = detail_resp.json()
+
+        offers = detail.get("deals") or detail.get("offers") or detail.get("prices") or []
+        for offer in offers:
             price = offer.get("price")
             if price is None:
                 continue
+            link = offer.get("direct_link") or offer.get("url") or ""
+            store_name = offer.get("store_name") or offer.get("store") or "KrakenKeys"
             items.append({
                 "query": game,
                 "game": title,
-                "store_id": f"kk-{offer.get('store', 'store').lower()}",
-                "store_name": offer.get("store", "KrakenKeys Store"),
+                "store_id": f"kk-{str(store_name).lower().replace(' ', '-')}",
+                "store_name": store_name,
                 "price": float(price),
                 "currency": offer.get("currency", "EUR"),
                 "retail_price": float(offer.get("retail_price") or price),
-                "savings": int(offer.get("discount", 0)),
+                "savings": int(offer.get("discount") or offer.get("savings") or 0),
                 "source": "krakenkeys",
-                "url": offer.get("url", ""),
+                "url": link,
             })
-    except requests.RequestException:
-        pass
+        print(f"[OK KRAKENKEYS] {game}: {len(items)} ofertas")
+    except Exception as exc:
+        print(f"[ERROR KRAKENKEYS] {game}: {exc}")
     return items
 
 
 def fetch_nexarda(game: str) -> list[dict]:
-    if not NEXARDA_API_KEY:
-        return []
-    items = []
-    try:
-        r = requests.get(
-            f"{NEXARDA_BASE}/search",
-            params={"q": game, "type": "games", "currency": "EUR", "key": NEXARDA_API_KEY},
-            timeout=15,
-        )
-        r.raise_for_status()
-        results = r.json().get("results", {}).get("items", [])
-        if not results:
-            return items
-        top = results[0]
-        title = top.get("title", game)
-        for offer in top.get("offers", []):
-            price = offer.get("price")
-            if price is None:
-                continue
-            items.append({
-                "query": game,
-                "game": title,
-                "store_id": f"nx-{offer.get('store_slug', 'store')}",
-                "store_name": offer.get("store_name", "NEXARDA Store"),
-                "price": float(price),
-                "currency": "EUR",
-                "retail_price": float(offer.get("retail_price") or price),
-                "savings": int(offer.get("discount", 0)),
-                "source": "nexarda",
-                "url": offer.get("url", ""),
-            })
-    except requests.RequestException:
-        pass
-    return items
+    # Endpoint oficial pendiente de confirmar en el repositorio NEXARDA/NEXARDA.
+    if NEXARDA_API_KEY:
+        print(f"[INFO NEXARDA] Omitido para '{game}': falta confirmar ruta oficial del API.")
+    return []
 
 
 def main() -> None:
+    print(
+        "Secrets cargados -> "
+        f"ITAD={bool(ITAD_API_KEY)} (len={len(ITAD_API_KEY)}), "
+        f"KRAKENKEYS={bool(KRAKENKEYS_API_KEY)} (len={len(KRAKENKEYS_API_KEY)}), "
+        f"NEXARDA={bool(NEXARDA_API_KEY)} (len={len(NEXARDA_API_KEY)})"
+    )
+
     config = load_json(CONFIG_PATH, {"alerts": []})
     alerts = config.get("alerts", [])
     state = load_json(STATE_PATH, {})
